@@ -60,7 +60,7 @@ Udfyld `CONFIG` i `app.js`:
 
 Tjek desuden om arkets kolonner matcher `rowsToJobs()`'s antagelser
 (Dato, By, Venue, Adresse, Crew get-in, Artist get-in, Lydprøve,
-Aftensmad, Døre, Showtid, Sluttid, Hotel Artist, Hotel Crew, Doorcode,
+Mad, Døre, Showtid, Sluttid, Hotel Artist, Hotel Crew, Doorcode,
 SSID, PASS, Hustekniker, Noter) — tilføj/fjern felter efter behov,
 mønstret er dokumenteret i filen.
 
