@@ -7,21 +7,21 @@
   // ============================================================
   const CONFIG = {
     // Google Sheet-id: findes i arkets URL mellem /d/ og /edit
-    SHEET_ID: "TODO_SHEET_ID",
+    SHEET_ID: "1TGLFRYD_M9GKo5_SVACH3dbmO7Qdo6ybYQOyhuQJ0Hs",
     // Navnet på det faneblad (sheet-tab) dataen står i, fx "Ark1"
     SHEET_TAB: "Ark1",
 
     // SHA-256 af den fælles adgangskode. Beregn med:
     //   printf '%s' "din-kode-her" | shasum -a 256
     // Læg ALDRIG selve koden i klartekst her.
-    PASSCODE_HASH: "TODO_SHA256_HASH",
+    PASSCODE_HASH: "f0e2ec37a7236875ed189db6b8dd8527c2d0b99b11dd86a41823caa6f36de000",
 
     // localStorage-nøgle der husker at brugeren er logget ind.
     // Skal være unik pr. site, ellers deler flere sites samme login-status.
-    AUTH_STORAGE_KEY: "tourne-info-2-auth",
+    AUTH_STORAGE_KEY: "bellami-tourne-info-auth",
 
     // Overskrift på lås-skærmen (det første brugeren ser).
-    LOCK_HEADING: "Tourné info",
+    LOCK_HEADING: "Bellami",
 
     // Banner-billede øverst på lås-skærmen. Sæt til "" for at skjule det helt.
     // Læg selve billedfilen i projektmappen og peg på filnavnet her.
@@ -30,7 +30,7 @@
 
     // Topbar-titel, vist som stablede linjer (1-3 linjer virker bedst).
     // Eksempel: ["Firmanavn", "Tourné info", "Showtitel 2026"]
-    BRAND_LINES: ["Tourné info"],
+    BRAND_LINES: ["Bellami", "Tourné info"],
 
     // Label for hustekniker/kontakt-boksen på hvert kort.
     TECH_LABEL: "Hustekniker",
