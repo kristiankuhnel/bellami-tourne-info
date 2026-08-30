@@ -534,3 +534,59 @@ main {
 @media (min-width: 640px) {
   .job-card { min-height: 420px; }
 }
+
+/* ---------- Setliste ---------- */
+
+.setlist-group h4 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.setlist-group:first-child h4 {
+  margin-top: 0;
+}
+
+.setlist-row {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.setlist-row:last-child {
+  border-bottom: none;
+}
+
+.setlist-nr {
+  color: var(--text-dim);
+  width: 22px;
+  flex: none;
+}
+
+.setlist-pdf-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.btn-secondary {
+  flex: 1;
+  min-width: 140px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
+}

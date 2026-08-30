@@ -64,6 +64,30 @@ Mad, Døre, Showtid, Sluttid, Hotel Artist, Hotel Crew, Doorcode,
 SSID, PASS, Hustekniker, Noter) — tilføj/fjern felter efter behov,
 mønstret er dokumenteret i filen.
 
+## Sætliste-funktion (Fase 1: visning + PDF-download)
+
+Et separat Google Sheet (`CONFIG.SETLIST_SHEET_ID`, i dag Bellamis
+sætliste-ark) rummer et faneblad `CONFIG.SETLIST_SHEET_TAB`
+("Setlister") med én række pr. sang, historik pr. dato:
+
+```
+Dato | Del | Nr | Titel | Toneart | BPM | Guitar | Capo | Chorus | Kommentar | Varighed | Showtid
+```
+
+- `Dato`: `YYYY-MM-DD`, samme format/parser (`parseDato()`) som job-arket.
+- `Del`: `"1"`, `"2"`, eller tom (tom = "Ekstra").
+- Ren tilføjelse pr. show: nye rækker tilføjes NEDERST i det samme
+  faneblad, tagget med det nye show's dato. Gamle datoer røres ikke —
+  det er historikken. **Ikke** en ny fane pr. dato.
+- Redigering sker i dag direkte i Google Sheets af bandmedlemmet, ikke
+  i appen (det er en senere fase).
+- De tre PDF-formater (Trommeslager/Øvrige musikere/Tekniker) er IKKE
+  forskellige data i arket — det er samme rækker, bare forskelligt
+  kolonne-udvalg valgt i koden (`PDF_COLUMNS` i `app.js`). Justér den
+  liste for at ændre hvad en rolle ser.
+- PDF genereres client-side med jsPDF + jspdf-autotable (indlæst via
+  CDN-`<script>`-tags i `index.html`, ingen build-step).
+
 ## Deploy til GitHub Pages
 
 ```bash
