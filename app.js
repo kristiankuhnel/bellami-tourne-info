@@ -121,6 +121,10 @@
   const editorGateInput = $("setlist-editor-passcode");
   const editorGateError = $("setlist-editor-gate-error");
   const editorBody = $("setlist-editor-body");
+  const editorSummaryDel1 = $("summary-del1");
+  const editorSummaryDel2 = $("summary-del2");
+  const editorSummaryEkstra = $("summary-ekstra");
+  const editorSummaryTotal = $("summary-total");
   const editorRowsEl = $("setlist-editor-rows");
   const btnAddSong = $("btn-add-song");
   const btnSaveSetlist = $("btn-save-setlist");
@@ -447,15 +451,34 @@
     if (rows.length === 0) return [];
     const header = rows[0].map((h) => h.trim());
     const idx = (name) => header.indexOf(name);
-    const i = idx("Title") !== -1 ? idx("Title") : idx("Titel");
+    const titleIdx = idx("Title") !== -1 ? idx("Title") : idx("Titel");
+    const varighedIdx = idx("Varighed");
 
     const result = [];
     for (let r = 1; r < rows.length; r++) {
-      const titel = (rows[r][i] || "").trim();
+      const titel = (rows[r][titleIdx] || "").trim();
       if (!titel) continue;
-      result.push(titel);
+      const varighed = varighedIdx !== -1 ? (rows[r][varighedIdx] || "").trim() : "";
+      result.push({ titel, varighed });
     }
     return result;
+  }
+
+  // "M:SS" eller "H:MM:SS" ↔ sekunder — bruges til den løbende tids-sum
+  // i redigerings-vinduet (Del 1 / Del 2 / Ekstra / Samlet).
+  function parseDurationToSeconds(str) {
+    const parts = String(str || "").split(":").map(Number);
+    if (parts.some((n) => Number.isNaN(n))) return 0;
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    return 0;
+  }
+
+  function formatDurationHMS(totalSeconds) {
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
   async function ensureSongLibrary() {
@@ -481,7 +504,7 @@
     const { date } = formatDato(job.dato);
     setlistEditorTitle.textContent = `Rediger setliste · ${date}`;
 
-    editorEntries = getSetlistForJob(job).map((e) => ({ del: e.del, titel: e.titel }));
+    editorEntries = getSetlistForJob(job).map((e) => ({ del: e.del, titel: e.titel, varighed: e.varighed }));
     renderEditorRows();
 
     editorStatus.hidden = true;
@@ -531,12 +554,28 @@
       row.querySelector(".editor-del").value = entry.del || "";
       editorRowsEl.appendChild(row);
     });
+    renderEditorSummary();
+  }
+
+  function renderEditorSummary() {
+    let del1 = 0, del2 = 0, ekstra = 0;
+    for (const entry of editorEntries) {
+      const seconds = parseDurationToSeconds(entry.varighed);
+      if (entry.del === "1") del1 += seconds;
+      else if (entry.del === "2") del2 += seconds;
+      else ekstra += seconds;
+    }
+    editorSummaryDel1.textContent = formatDurationHMS(del1);
+    editorSummaryDel2.textContent = formatDurationHMS(del2);
+    editorSummaryEkstra.textContent = formatDurationHMS(ekstra);
+    editorSummaryTotal.textContent = formatDurationHMS(del1 + del2 + ekstra);
   }
 
   editorRowsEl.addEventListener("change", (e) => {
     if (!e.target.classList.contains("editor-del")) return;
     const i = Number(e.target.dataset.i);
     editorEntries[i].del = e.target.value;
+    renderEditorSummary();
   });
 
   editorRowsEl.addEventListener("click", (e) => {
@@ -568,13 +607,13 @@
 
   function renderSongPicker(lib) {
     const query = songPickerSearch.value.trim().toLowerCase();
-    const filtered = query ? lib.filter((t) => t.toLowerCase().includes(query)) : lib;
+    const filtered = query ? lib.filter((s) => s.titel.toLowerCase().includes(query)) : lib;
     songPickerList.innerHTML = "";
-    filtered.forEach((titel) => {
+    filtered.forEach((song) => {
       const li = document.createElement("li");
-      li.textContent = titel;
+      li.innerHTML = `${escapeHtml(song.titel)}${song.varighed ? ` <span class="song-picker-duration">${escapeHtml(song.varighed)}</span>` : ""}`;
       li.addEventListener("click", () => {
-        editorEntries.push({ del: "1", titel });
+        editorEntries.push({ del: "1", titel: song.titel, varighed: song.varighed });
         renderEditorRows();
         songPicker.hidden = true;
       });
