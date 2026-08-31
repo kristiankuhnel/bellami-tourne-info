@@ -51,7 +51,7 @@
     // URL til det Google Apps Script Web App som skriver ændringer til
     // "Setlister"-fanen (se apps-script/setliste-editor.gs). Ejeren af
     // sætliste-arket deployer scriptet og sender URL'en hertil.
-    SETLIST_SCRIPT_URL: "TODO_APPS_SCRIPT_WEB_APP_URL",
+    SETLIST_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyqiQa7FzEu5lMW33p_dhWRsgvdP2fZVaLmEkuiftTN6dnX4DZvJmTYyjlCAD9UKYDjGw/exec",
   };
   // ============================================================
 
