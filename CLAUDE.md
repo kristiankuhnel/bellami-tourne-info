@@ -88,6 +88,34 @@ Dato | Del | Nr | Titel | Toneart | BPM | Guitar | Capo | Chorus | Kommentar | V
 - PDF genereres client-side med jsPDF + jspdf-autotable (indlæst via
   CDN-`<script>`-tags i `index.html`, ingen build-step).
 
+## Sætliste-redigering i appen (fase 2)
+
+Én musiker kan rette rækkefølge + Del-inddeling af sange direkte i
+appens frontend (✎-knappen i topbaren) — uden at røre selve Google
+Sheet'et. Ingen Google-login nødvendig. Sådan hænger det sammen:
+
+- **Skrivning sker via et Google Apps Script Web App**
+  (`apps-script/setliste-editor.gs`), som ejeren af sætliste-arket selv
+  deployer (Extensions → Apps Script i deres eget regneark — se
+  udførlig vejledning øverst i filen). Scriptet kører med ejerens egne
+  rettigheder, så INGEN musiker behøver redigerings-adgang til arket.
+- **Adgang styres af en separat redigerings-kode**
+  (`CONFIG.EDIT_PASSCODE_HASH` / `CONFIG.EDIT_AUTH_STORAGE_KEY`), ikke
+  samme kode som resten af siden — alle med den almindelige kode kan
+  se/downloade PDF, kun dem der også kender redigerings-koden kan rette.
+  Samme SHA-256-mønster som `PASSCODE_HASH`. Den SAMME kode/hash skal
+  også stå i `EXPECTED_HASH` i selve Apps Script-filen, ellers afviser
+  scriptet alle kald.
+- **Editoren begrænser sig til rækkefølge + Del** (1/2/Ekstra) af sange
+  valgt fra sang-biblioteket ("Alle sange"). Toneart/BPM/Guitar/Capo/
+  Kommentar/Varighed hentes IKKE fra editoren, men slås op i "Alle
+  sange" af scriptet selv når det gemmer — ret dem der, ikke i appen.
+- **Gem overskriver kun DEN valgte dato**: scriptet fjerner alle
+  eksisterende "Setlister"-rækker for datoen og tilføjer den nye
+  version nederst. Andre datoers historik røres ikke.
+- `CONFIG.SETLIST_SCRIPT_URL` skal pege på Apps Script-deployets
+  `/exec`-URL.
+
 ## Deploy til GitHub Pages
 
 ```bash

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Tourné info</title>
-<link rel="stylesheet" href="style.css?v=3" />
+<link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
 
@@ -27,6 +27,7 @@
     <header class="topbar">
       <h1 id="brand" class="brand"></h1>
       <div class="topbar-actions">
+        <button id="btn-edit-setlist" class="icon-btn" title="Rediger setliste" aria-label="Rediger setliste">✎</button>
         <button id="btn-list" class="icon-btn" title="Se alle datoer" aria-label="Se alle datoer">☰</button>
         <button id="btn-refresh" class="icon-btn" title="Opdater data" aria-label="Opdater data">⟳</button>
         <button id="btn-lock" class="icon-btn" title="Lås siden" aria-label="Lås siden">🔒</button>
@@ -105,12 +106,41 @@
       </div>
       <ul id="list-items" class="list-items"></ul>
     </div>
+
+    <div id="setlist-editor" class="list-view" hidden>
+      <div class="list-view-header">
+        <h2 id="setlist-editor-title">Rediger setliste</h2>
+        <button id="btn-close-setlist-editor" class="icon-btn" aria-label="Luk">✕</button>
+      </div>
+
+      <div id="setlist-editor-gate">
+        <p class="lock-sub">Indtast redigerings-kode for at rette setlisten</p>
+        <form id="setlist-editor-gate-form" autocomplete="off">
+          <input id="setlist-editor-passcode" type="password" inputmode="text" placeholder="Redigerings-kode" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <button type="submit" class="btn-primary">Lås op</button>
+        </form>
+        <p id="setlist-editor-gate-error" class="lock-error" hidden>Forkert kode, prøv igen.</p>
+      </div>
+
+      <div id="setlist-editor-body" hidden>
+        <div id="setlist-editor-rows" class="editor-rows"></div>
+        <button id="btn-add-song" class="btn-secondary" type="button">+ Tilføj sang</button>
+        <button id="btn-save-setlist" class="btn-primary" type="button">Gem setliste</button>
+        <p id="setlist-editor-status" class="setlist-editor-status" hidden></p>
+      </div>
+
+      <div id="song-picker" class="song-picker" hidden>
+        <input id="song-picker-search" type="text" placeholder="Søg sang…" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        <ul id="song-picker-list" class="song-picker-list"></ul>
+        <button id="btn-close-picker" class="btn-secondary" type="button">Luk</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
