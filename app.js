@@ -34,10 +34,30 @@
 
     // Label for hustekniker/kontakt-boksen på hvert kort.
     TECH_LABEL: "Hustekniker",
+
+    // Separat Google Sheet med sætlister (driftes af bandmedlem).
+    SETLIST_SHEET_ID: "1yKNXWGHvedpriiqoXClpz9O_A4w5D3oaG3eONLUxpLk",
+    SETLIST_SHEET_TAB: "Setlister",
+    // Fanebladet med sang-biblioteket (bruges kun af redigerings-vinduet).
+    LIBRARY_SHEET_TAB: "Alle sange",
+
+    // SHA-256 af en separat redigerings-kode (ikke samme som PASSCODE_HASH),
+    // så alle med den almindelige kode kan SE, men kun de der også kender
+    // denne kode kan RETTE sætlisten. Beregn på samme måde:
+    //   printf '%s' "redigerings-kode" | shasum -a 256
+    EDIT_PASSCODE_HASH: "0e4ca0aac1f6af1017cac13b436d0e259f0b71b1a7ca8aae9f95fc7a10e99f92",
+    EDIT_AUTH_STORAGE_KEY: "bellami-tourne-info-setlist-edit-auth",
+
+    // URL til det Google Apps Script Web App som skriver ændringer til
+    // "Setlister"-fanen (se apps-script/setliste-editor.gs). Ejeren af
+    // sætliste-arket deployer scriptet og sender URL'en hertil.
+    SETLIST_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyqiQa7FzEu5lMW33p_dhWRsgvdP2fZVaLmEkuiftTN6dnX4DZvJmTYyjlCAD9UKYDjGw/exec",
   };
   // ============================================================
 
   const CSV_URL = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(CONFIG.SHEET_TAB)}`;
+  const SETLIST_CSV_URL = `https://docs.google.com/spreadsheets/d/${CONFIG.SETLIST_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(CONFIG.SETLIST_SHEET_TAB)}`;
+  const LIBRARY_CSV_URL = `https://docs.google.com/spreadsheets/d/${CONFIG.SETLIST_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(CONFIG.LIBRARY_SHEET_TAB)}`;
 
   // ---------- DOM ----------
   const $ = (id) => document.getElementById(id);
@@ -54,6 +74,7 @@
   const btnList = $("btn-list");
   const btnRefresh = $("btn-refresh");
   const btnLock = $("btn-lock");
+  const btnEditSetlist = $("btn-edit-setlist");
 
   const stateLoading = $("state-loading");
   const stateError = $("state-error");
@@ -82,16 +103,47 @@
   const jobTechValue = $("job-tech-value");
   const jobNotes = $("job-notes");
   const jobNotesValue = $("job-notes-value");
+  const jobSetlist = $("job-setlist");
+  const jobSetlistGroups = $("job-setlist-groups");
+  const btnPdfDrummer = $("btn-pdf-drummer");
+  const btnPdfMusicians = $("btn-pdf-musicians");
+  const btnPdfTech = $("btn-pdf-tech");
 
   const listView = $("list-view");
   const listItems = $("list-items");
   const btnCloseList = $("btn-close-list");
 
+  const setlistEditor = $("setlist-editor");
+  const setlistEditorTitle = $("setlist-editor-title");
+  const btnCloseSetlistEditor = $("btn-close-setlist-editor");
+  const editorGate = $("setlist-editor-gate");
+  const editorGateForm = $("setlist-editor-gate-form");
+  const editorGateInput = $("setlist-editor-passcode");
+  const editorGateError = $("setlist-editor-gate-error");
+  const editorBody = $("setlist-editor-body");
+  const editorSummaryDel1 = $("summary-del1");
+  const editorSummaryDel2 = $("summary-del2");
+  const editorSummaryEkstra = $("summary-ekstra");
+  const editorSummaryTotal = $("summary-total");
+  const editorRowsEl = $("setlist-editor-rows");
+  const btnAddSong = $("btn-add-song");
+  const btnSaveSetlist = $("btn-save-setlist");
+  const editorStatus = $("setlist-editor-status");
+  const songPicker = $("song-picker");
+  const songPickerSearch = $("song-picker-search");
+  const songPickerList = $("song-picker-list");
+  const btnClosePicker = $("btn-close-picker");
+
   const toastEl = $("toast");
 
   let jobs = [];
+  let setlistEntries = [];
   let currentIndex = 0;
   let toastTimer = null;
+  let songLibrary = null; // lazy-loaded, kun brugt af redigerings-vinduet
+  let editorDato = null;
+  let editorEntries = []; // arbejdskopi: [{ del, titel }]
+  let editorCloseTimer = null;
 
   // ---------- Branding (styres af CONFIG øverst i filen) ----------
 
@@ -136,7 +188,11 @@
   function showApp() {
     lockScreen.hidden = true;
     app.hidden = false;
-    if (jobs.length === 0) loadData();
+    if (jobs.length === 0) {
+      loadData().then((setlistOk) => {
+        if (!setlistOk) showToast("Kunne ikke hente setlister");
+      });
+    }
   }
 
   function showLock() {
@@ -165,6 +221,28 @@
   btnLock.addEventListener("click", () => {
     localStorage.removeItem(CONFIG.AUTH_STORAGE_KEY);
     showLock();
+  });
+
+  // ---------- Redigerings-adgangskode (separat fra visnings-koden) ----------
+
+  function isEditUnlocked() {
+    return localStorage.getItem(CONFIG.EDIT_AUTH_STORAGE_KEY) === CONFIG.EDIT_PASSCODE_HASH;
+  }
+
+  editorGateForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const value = editorGateInput.value.trim();
+    if (!value) return;
+    const hash = await sha256Hex(value);
+    if (hash === CONFIG.EDIT_PASSCODE_HASH) {
+      localStorage.setItem(CONFIG.EDIT_AUTH_STORAGE_KEY, hash);
+      editorGateError.hidden = true;
+      editorGateInput.value = "";
+      showEditorBody();
+    } else {
+      editorGateError.hidden = false;
+      editorGateInput.select();
+    }
   });
 
   // ---------- CSV parsing (RFC4180-ish) ----------
@@ -293,6 +371,311 @@
     return result;
   }
 
+  // ---------- Sætliste (separat ark, kun læsning i denne fase) ----------
+  // Fanebladet "Setlister" har én række pr. sang, med kolonnerne:
+  // Dato, Del, Nr, Titel, Toneart, BPM, Guitar, Capo, Chorus, Kommentar, Varighed, Showtid.
+  // Samme mønster som rowsToJobs(): kolonner læses ud fra header-navne.
+
+  function rowsToSetlistEntries(rows) {
+    if (rows.length === 0) return [];
+    const header = rows[0].map((h) => h.trim());
+    const idx = (name) => header.indexOf(name);
+
+    const col = {
+      dato: idx("Dato"),
+      del: idx("Del"),
+      nr: idx("Nr"),
+      titel: idx("Titel"),
+      toneart: idx("Toneart"),
+      bpm: idx("BPM"),
+      guitar: idx("Guitar"),
+      capo: idx("Capo"),
+      chorus: idx("Chorus"),
+      kommentar: idx("Kommentar"),
+      varighed: idx("Varighed"),
+      showtid: idx("Showtid"),
+    };
+
+    const get = (r, key) => {
+      const i = col[key];
+      if (i === -1 || i === undefined) return "";
+      return (r[i] || "").trim();
+    };
+
+    const result = [];
+    let lastDato = "";
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      let dato = get(r, "dato");
+      if (dato) lastDato = dato;
+      else dato = lastDato;
+      if (!parseDato(dato)) continue;
+
+      const titel = get(r, "titel");
+      if (!titel) continue;
+
+      result.push({
+        dato,
+        del: get(r, "del"),
+        nr: get(r, "nr"),
+        titel,
+        toneart: get(r, "toneart"),
+        bpm: get(r, "bpm"),
+        guitar: get(r, "guitar"),
+        capo: get(r, "capo"),
+        chorus: get(r, "chorus"),
+        kommentar: get(r, "kommentar"),
+        varighed: get(r, "varighed"),
+        showtid: get(r, "showtid"),
+      });
+    }
+    return result;
+  }
+
+  function getSetlistForJob(job) {
+    const target = parseDato(job.dato);
+    if (!target) return [];
+    return setlistEntries
+      .filter((e) => {
+        const d = parseDato(e.dato);
+        return d && d.getTime() === target.getTime();
+      })
+      .sort((a, b) => Number(a.nr || 0) - Number(b.nr || 0));
+  }
+
+  // ---------- Sang-bibliotek ("Alle sange", kun til redigerings-vinduet) ----------
+  // Hentes dovent (kun når redigerings-vinduet åbnes første gang), da det
+  // kun er relevant for den ene person der bygger setlisten.
+
+  function rowsToLibrary(rows) {
+    if (rows.length === 0) return [];
+    const header = rows[0].map((h) => h.trim());
+    const idx = (name) => header.indexOf(name);
+    const titleIdx = idx("Title") !== -1 ? idx("Title") : idx("Titel");
+    const varighedIdx = idx("Varighed");
+
+    const result = [];
+    for (let r = 1; r < rows.length; r++) {
+      const titel = (rows[r][titleIdx] || "").trim();
+      if (!titel) continue;
+      const varighed = varighedIdx !== -1 ? (rows[r][varighedIdx] || "").trim() : "";
+      result.push({ titel, varighed });
+    }
+    return result;
+  }
+
+  // "M:SS" eller "H:MM:SS" ↔ sekunder — bruges til den løbende tids-sum
+  // i redigerings-vinduet (Del 1 / Del 2 / Ekstra / Samlet).
+  function parseDurationToSeconds(str) {
+    const parts = String(str || "").split(":").map(Number);
+    if (parts.some((n) => Number.isNaN(n))) return 0;
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    return 0;
+  }
+
+  function formatDurationHMS(totalSeconds) {
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  async function ensureSongLibrary() {
+    if (songLibrary !== null) return songLibrary;
+    try {
+      const res = await fetch(LIBRARY_CSV_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      songLibrary = rowsToLibrary(parseCsv(text));
+    } catch {
+      songLibrary = [];
+    }
+    return songLibrary;
+  }
+
+  // ---------- Sætliste-editor ----------
+
+  function openSetlistEditor() {
+    const job = jobs[currentIndex];
+    if (!job) return;
+    clearTimeout(editorCloseTimer);
+    editorDato = job.dato;
+    const { date } = formatDato(job.dato);
+    setlistEditorTitle.textContent = `Rediger setliste · ${date}`;
+
+    editorEntries = getSetlistForJob(job).map((e) => ({ del: e.del, titel: e.titel, varighed: e.varighed }));
+    renderEditorRows();
+
+    editorStatus.hidden = true;
+    setlistEditor.hidden = false;
+
+    if (isEditUnlocked()) {
+      showEditorBody();
+    } else {
+      editorGate.hidden = false;
+      editorBody.hidden = true;
+      editorGateInput.value = "";
+      editorGateError.hidden = true;
+      setTimeout(() => editorGateInput.focus(), 50);
+    }
+  }
+
+  function closeSetlistEditor() {
+    clearTimeout(editorCloseTimer);
+    setlistEditor.hidden = true;
+    songPicker.hidden = true;
+  }
+
+  function showEditorBody() {
+    editorGate.hidden = true;
+    editorBody.hidden = false;
+    ensureSongLibrary();
+  }
+
+  function renderEditorRows() {
+    editorRowsEl.innerHTML = "";
+    editorEntries.forEach((entry, i) => {
+      const row = document.createElement("div");
+      row.className = "editor-row";
+      row.innerHTML = `
+        <select class="editor-del" data-i="${i}">
+          <option value="1">Del 1</option>
+          <option value="2">Del 2</option>
+          <option value="">Ekstra</option>
+        </select>
+        <span class="editor-titel">${escapeHtml(entry.titel)}</span>
+        <div class="editor-row-actions">
+          <button type="button" class="icon-btn" data-action="up" data-i="${i}" aria-label="Flyt op">↑</button>
+          <button type="button" class="icon-btn" data-action="down" data-i="${i}" aria-label="Flyt ned">↓</button>
+          <button type="button" class="icon-btn" data-action="remove" data-i="${i}" aria-label="Fjern">✕</button>
+        </div>
+      `;
+      row.querySelector(".editor-del").value = entry.del || "";
+      editorRowsEl.appendChild(row);
+    });
+    renderEditorSummary();
+  }
+
+  function renderEditorSummary() {
+    let del1 = 0, del2 = 0, ekstra = 0;
+    for (const entry of editorEntries) {
+      const seconds = parseDurationToSeconds(entry.varighed);
+      if (entry.del === "1") del1 += seconds;
+      else if (entry.del === "2") del2 += seconds;
+      else ekstra += seconds;
+    }
+    editorSummaryDel1.textContent = formatDurationHMS(del1);
+    editorSummaryDel2.textContent = formatDurationHMS(del2);
+    editorSummaryEkstra.textContent = formatDurationHMS(ekstra);
+    editorSummaryTotal.textContent = formatDurationHMS(del1 + del2 + ekstra);
+  }
+
+  editorRowsEl.addEventListener("change", (e) => {
+    if (!e.target.classList.contains("editor-del")) return;
+    const i = Number(e.target.dataset.i);
+    editorEntries[i].del = e.target.value;
+    renderEditorSummary();
+  });
+
+  editorRowsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const i = Number(btn.dataset.i);
+    const action = btn.dataset.action;
+    if (action === "remove") {
+      editorEntries.splice(i, 1);
+    } else if (action === "up" && i > 0) {
+      [editorEntries[i - 1], editorEntries[i]] = [editorEntries[i], editorEntries[i - 1]];
+    } else if (action === "down" && i < editorEntries.length - 1) {
+      [editorEntries[i + 1], editorEntries[i]] = [editorEntries[i], editorEntries[i + 1]];
+    }
+    renderEditorRows();
+  });
+
+  btnAddSong.addEventListener("click", async () => {
+    const lib = await ensureSongLibrary();
+    if (lib.length === 0) {
+      showToast("Kunne ikke hente sang-bibliotek");
+      return;
+    }
+    renderSongPicker(lib);
+    songPicker.hidden = false;
+    songPickerSearch.value = "";
+    setTimeout(() => songPickerSearch.focus(), 50);
+  });
+
+  function renderSongPicker(lib) {
+    const query = songPickerSearch.value.trim().toLowerCase();
+    const filtered = query ? lib.filter((s) => s.titel.toLowerCase().includes(query)) : lib;
+    songPickerList.innerHTML = "";
+    filtered.forEach((song) => {
+      const li = document.createElement("li");
+      li.innerHTML = `${escapeHtml(song.titel)}${song.varighed ? ` <span class="song-picker-duration">${escapeHtml(song.varighed)}</span>` : ""}`;
+      li.addEventListener("click", () => {
+        editorEntries.push({ del: "1", titel: song.titel, varighed: song.varighed });
+        renderEditorRows();
+        songPicker.hidden = true;
+      });
+      songPickerList.appendChild(li);
+    });
+  }
+
+  songPickerSearch.addEventListener("input", async () => {
+    renderSongPicker(await ensureSongLibrary());
+  });
+  btnClosePicker.addEventListener("click", () => {
+    songPicker.hidden = true;
+  });
+
+  btnSaveSetlist.addEventListener("click", async () => {
+    if (editorEntries.length === 0) {
+      showToast("Tilføj mindst én sang");
+      return;
+    }
+    btnSaveSetlist.disabled = true;
+    editorStatus.hidden = false;
+    editorStatus.textContent = "Gemmer…";
+    try {
+      // isEditUnlocked() er allerede tjekket for at komme hertil, så denne
+      // hash er identisk med CONFIG.EDIT_PASSCODE_HASH — sendes med, så
+      // scriptet selv kan verificere (frontend-tjek alene stopper ikke
+      // nogen der kalder URL'en direkte).
+      const passcodeHash = localStorage.getItem(CONFIG.EDIT_AUTH_STORAGE_KEY);
+      const res = await fetch(CONFIG.SETLIST_SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          passcodeHash,
+          dato: editorDato,
+          entries: editorEntries,
+        }),
+      });
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(`Uventet svar fra serveren (HTTP ${res.status})`);
+      }
+      if (!data.ok) throw new Error(data.error || "Ukendt fejl");
+
+      editorStatus.textContent = "Gemt!";
+      // Hent frisk sætliste-data, så kort + PDF-knapper viser ændringen med det samme.
+      const setlistRes = await fetch(SETLIST_CSV_URL, { cache: "no-store" });
+      if (setlistRes.ok) {
+        setlistEntries = rowsToSetlistEntries(parseCsv(await setlistRes.text()));
+        renderSetlistBox(jobs[currentIndex]);
+      }
+      editorCloseTimer = setTimeout(closeSetlistEditor, 800);
+    } catch (err) {
+      editorStatus.textContent = "Kunne ikke gemme (" + (err && err.message ? err.message : "ukendt fejl") + ")";
+    } finally {
+      btnSaveSetlist.disabled = false;
+    }
+  });
+
+  btnEditSetlist.addEventListener("click", openSetlistEditor);
+  btnCloseSetlistEditor.addEventListener("click", closeSetlistEditor);
+
   // ---------- Data loading ----------
 
   async function loadData() {
@@ -312,11 +695,26 @@
       jobs = parsedJobs;
       currentIndex = findUpcomingIndex(jobs);
 
+      // Sætliste-arket er valgfrit og må ALDRIG blokere job-visningen,
+      // så det hentes separat og fejler stille. Kalderen afgør selv om
+      // og hvordan fejlen skal vises (se setlistOk-returværdien).
+      let setlistOk = true;
+      try {
+        const setlistRes = await fetch(SETLIST_CSV_URL, { cache: "no-store" });
+        if (!setlistRes.ok) throw new Error(`HTTP ${setlistRes.status}`);
+        const setlistText = await setlistRes.text();
+        setlistEntries = rowsToSetlistEntries(parseCsv(setlistText));
+      } catch {
+        setlistEntries = [];
+        setlistOk = false;
+      }
+
       stateLoading.hidden = true;
       cardView.hidden = false;
       jobPosition.hidden = false;
       renderJob(currentIndex);
       renderList();
+      return setlistOk;
     } catch (err) {
       stateLoading.hidden = true;
       stateError.hidden = false;
@@ -426,6 +824,8 @@
       jobNotes.hidden = true;
     }
 
+    renderSetlistBox(job);
+
     btnPrev.disabled = index <= 0;
     btnNext.disabled = index >= jobs.length - 1;
     jobPosition.textContent = `Job ${index + 1} af ${jobs.length}`;
@@ -449,6 +849,34 @@
       row.querySelector(".copy-btn").addEventListener("click", () => copyToClipboard(value));
       container.appendChild(row);
     }
+  }
+
+  function renderSetlistBox(job) {
+    const entries = getSetlistForJob(job);
+    jobSetlistGroups.innerHTML = "";
+
+    if (entries.length === 0) {
+      jobSetlist.hidden = true;
+      return;
+    }
+
+    let currentDel = null;
+    let groupEl = null;
+    for (const e of entries) {
+      if (e.del !== currentDel) {
+        currentDel = e.del;
+        groupEl = document.createElement("div");
+        groupEl.className = "setlist-group";
+        groupEl.innerHTML = `<h4>${escapeHtml(e.del ? "Del " + e.del : "Ekstra")}</h4>`;
+        jobSetlistGroups.appendChild(groupEl);
+      }
+      const row = document.createElement("div");
+      row.className = "setlist-row";
+      row.innerHTML = `<span class="setlist-nr">${escapeHtml(e.nr)}</span><span>${escapeHtml(e.titel)}</span>`;
+      groupEl.appendChild(row);
+    }
+
+    jobSetlist.hidden = false;
   }
 
   function escapeHtml(str) {
@@ -544,9 +972,15 @@
   // ---------- Refresh / retry ----------
 
   btnRefresh.addEventListener("click", () => {
-    loadData().then(() => showToast("Opdateret"));
+    loadData().then((setlistOk) => {
+      showToast(setlistOk ? "Opdateret" : "Opdateret (kunne ikke hente setlister)");
+    });
   });
-  btnRetry.addEventListener("click", loadData);
+  btnRetry.addEventListener("click", () => {
+    loadData().then((setlistOk) => {
+      if (!setlistOk) showToast("Kunne ikke hente setlister");
+    });
+  });
 
   // ---------- Copy / toast ----------
 
@@ -567,6 +1001,85 @@
       toastEl.hidden = true;
     }, 2200);
   }
+
+  // ---------- PDF-eksport (sætliste) ----------
+  // Samme kilde-rækker, tre forskellige udvalg af kolonner pr. rolle.
+  // Ret listerne herunder for at ændre hvad en rolle ser — ingen ændring
+  // af arket nødvendig.
+
+  const PDF_COLUMNS = {
+    trommeslager: ["nr", "titel", "toneart", "bpm", "showtid"],
+    musikere: ["nr", "titel", "toneart", "bpm", "guitar", "capo"],
+    tekniker: ["nr", "titel", "chorus", "kommentar", "showtid"],
+  };
+  const COLUMN_LABELS = {
+    nr: "Nr", titel: "Titel", toneart: "Toneart", bpm: "BPM",
+    guitar: "Guitar", capo: "Capo", chorus: "Chorus",
+    kommentar: "Kommentar", showtid: "Tid",
+  };
+  const ROLE_LABELS = {
+    trommeslager: "Trommeslager",
+    musikere: "Øvrige musikere",
+    tekniker: "Tekniker",
+  };
+
+  function buildSetlistPdf(job, entries, role) {
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const { date } = formatDato(job.dato);
+
+      doc.setFontSize(14);
+      doc.text(CONFIG.BRAND_LINES[0] || CONFIG.LOCK_HEADING, 14, 16);
+      doc.setFontSize(10);
+      doc.text(`${date} · ${job.venue || ""} ${job.by ? "· " + job.by : ""}`.trim(), 14, 23);
+      doc.text(`Rolle: ${ROLE_LABELS[role]}`, 14, 29);
+
+      const cols = PDF_COLUMNS[role];
+      let y = 36;
+      let currentDel = null;
+      let groupRows = [];
+
+      const flushGroup = () => {
+        if (groupRows.length === 0) return;
+        doc.autoTable({
+          startY: y,
+          head: [cols.map((c) => COLUMN_LABELS[c])],
+          body: groupRows.map((e) => cols.map((c) => e[c] || "")),
+          styles: { fontSize: 10 },
+          headStyles: { fillColor: [0, 148, 204] },
+        });
+        y = doc.lastAutoTable.finalY + 10;
+        groupRows = [];
+      };
+
+      for (const e of entries) {
+        if (e.del !== currentDel) {
+          flushGroup();
+          currentDel = e.del;
+          doc.setFontSize(11);
+          doc.text(e.del ? `Del ${e.del}` : "Ekstra", 14, y);
+          y += 6;
+        }
+        groupRows.push(e);
+      }
+      flushGroup();
+
+      doc.save(`bellami-setliste-${role}-${job.dato.slice(0, 10)}.pdf`);
+    } catch (err) {
+      showToast("Kunne ikke lave PDF");
+    }
+  }
+
+  btnPdfDrummer.addEventListener("click", () => {
+    buildSetlistPdf(jobs[currentIndex], getSetlistForJob(jobs[currentIndex]), "trommeslager");
+  });
+  btnPdfMusicians.addEventListener("click", () => {
+    buildSetlistPdf(jobs[currentIndex], getSetlistForJob(jobs[currentIndex]), "musikere");
+  });
+  btnPdfTech.addEventListener("click", () => {
+    buildSetlistPdf(jobs[currentIndex], getSetlistForJob(jobs[currentIndex]), "tekniker");
+  });
 
   // ---------- Boot ----------
 
