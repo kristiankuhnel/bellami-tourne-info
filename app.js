@@ -56,7 +56,7 @@
     // Versionsnummer vist lille i toppen af siden. Bump ved hver deploy,
     // så I kan se om en tester rent faktisk sidder på den nyeste version
     // (især vigtigt pga. GitHub Pages' ~10 min cache på index.html).
-    APP_VERSION: "1.1",
+    APP_VERSION: "1.2",
   };
   // ============================================================
 
@@ -136,6 +136,7 @@
   const btnSaveSetlist = $("btn-save-setlist");
   const editorStatus = $("setlist-editor-status");
   const songPicker = $("song-picker");
+  const songPickerDel = $("song-picker-del");
   const songPickerSearch = $("song-picker-search");
   const songPickerList = $("song-picker-list");
   const btnClosePicker = $("btn-close-picker");
@@ -558,6 +559,7 @@
           <option value="">Ekstra</option>
         </select>
         <span class="editor-titel">${escapeHtml(entry.titel)}</span>
+        <span class="editor-duration">${escapeHtml(entry.varighed || "")}</span>
         <div class="editor-row-actions">
           <button type="button" class="icon-btn" data-action="up" data-i="${i}" aria-label="Flyt op">↑</button>
           <button type="button" class="icon-btn" data-action="down" data-i="${i}" aria-label="Flyt ned">↓</button>
@@ -612,6 +614,9 @@
       showToast("Kunne ikke hente sang-bibliotek");
       return;
     }
+    // Foreslå samme Del som den seneste sang i listen, så man kan tilføje
+    // flere sange i træk til samme Del uden at skulle vælge det hver gang.
+    songPickerDel.value = editorEntries.length > 0 ? editorEntries[editorEntries.length - 1].del || "" : "1";
     renderSongPicker(lib);
     songPicker.hidden = false;
     songPickerSearch.value = "";
@@ -626,12 +631,27 @@
       const li = document.createElement("li");
       li.innerHTML = `${escapeHtml(song.titel)}${song.varighed ? ` <span class="song-picker-duration">${escapeHtml(song.varighed)}</span>` : ""}`;
       li.addEventListener("click", () => {
-        editorEntries.push({ del: "1", titel: song.titel, varighed: song.varighed });
+        insertEntryIntoDel({ del: songPickerDel.value, titel: song.titel, varighed: song.varighed }, songPickerDel.value);
         renderEditorRows();
         songPicker.hidden = true;
       });
       songPickerList.appendChild(li);
     });
+  }
+
+  // Indsætter en ny sang efter den SIDSTE eksisterende sang med samme Del,
+  // så den lander det rigtige sted i listen (fx sidst i Del 1) i stedet
+  // for altid nederst i hele listen — undgår manuel omrokering bagefter.
+  function insertEntryIntoDel(entry, del) {
+    let lastIndex = -1;
+    for (let i = 0; i < editorEntries.length; i++) {
+      if (editorEntries[i].del === del) lastIndex = i;
+    }
+    if (lastIndex === -1) {
+      editorEntries.push(entry);
+    } else {
+      editorEntries.splice(lastIndex + 1, 0, entry);
+    }
   }
 
   songPickerSearch.addEventListener("input", async () => {
