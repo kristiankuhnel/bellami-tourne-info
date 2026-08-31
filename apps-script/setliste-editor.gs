@@ -32,7 +32,7 @@
  * af appen.
  */
 
-const EXPECTED_HASH = "TODO_SHA256_HASH"; // se punkt 3 ovenfor
+const EXPECTED_HASH = "0e4ca0aac1f6af1017cac13b436d0e259f0b71b1a7ca8aae9f95fc7a10e99f92"; // redigerings-kode: bellami26
 const SETLIST_TAB = "Setlister";
 const LIBRARY_TAB = "Alle sange";
 

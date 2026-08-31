@@ -45,7 +45,7 @@
     // så alle med den almindelige kode kan SE, men kun de der også kender
     // denne kode kan RETTE sætlisten. Beregn på samme måde:
     //   printf '%s' "redigerings-kode" | shasum -a 256
-    EDIT_PASSCODE_HASH: "TODO_SHA256_HASH",
+    EDIT_PASSCODE_HASH: "0e4ca0aac1f6af1017cac13b436d0e259f0b71b1a7ca8aae9f95fc7a10e99f92",
     EDIT_AUTH_STORAGE_KEY: "bellami-tourne-info-setlist-edit-auth",
 
     // URL til det Google Apps Script Web App som skriver ændringer til
