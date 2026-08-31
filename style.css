@@ -144,13 +144,27 @@ button {
   z-index: 10;
 }
 
+.brand-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
 .brand {
   display: flex;
   flex-direction: column;
   gap: 1px;
   margin: 0;
   min-width: 0;
-  flex: 1;
+}
+
+.app-version {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .brand-line {

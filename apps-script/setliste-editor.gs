@@ -126,7 +126,7 @@ function removeExistingRowsForDato(sheet, dato) {
   let lastDato = "";
   const datoPerRow = [];
   for (let r = 1; r < values.length; r++) {
-    const cell = String(values[r][datoIdx] || "").trim();
+    const cell = normalizeDato(values[r][datoIdx]);
     if (cell) lastDato = cell;
     datoPerRow.push(lastDato);
   }
@@ -161,7 +161,24 @@ function appendNewRows(sheet, dato, entries, library) {
   });
 
   const startRow = sheet.getLastRow() + 1;
+  // Tving Dato-kolonnen til ren tekst FØR skrivning, ellers konverterer
+  // Sheets automatisk "2026-09-11" til en rigtig dato-værdi, hvilket
+  // knækker string-sammenligningen i removeExistingRowsForDato() ved
+  // næste redigering af samme dato (gamle rækker slettes ikke).
+  sheet.getRange(startRow, 1, rows.length, 1).setNumberFormat("@");
   sheet.getRange(startRow, 1, rows.length, SETLIST_COLUMNS.length).setValues(rows);
+}
+
+// ---------- Dato: håndter både tekst og evt. auto-konverterede Date-værdier ----------
+
+function normalizeDato(value) {
+  if (Object.prototype.toString.call(value) === "[object Date]") {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, "0");
+    const d = String(value.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return String(value || "").trim();
 }
 
 // ---------- Varighed: "M:SS" eller "H:MM:SS" ↔ sekunder ----------

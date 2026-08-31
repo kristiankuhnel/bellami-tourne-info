@@ -52,6 +52,11 @@
     // "Setlister"-fanen (se apps-script/setliste-editor.gs). Ejeren af
     // sætliste-arket deployer scriptet og sender URL'en hertil.
     SETLIST_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyqiQa7FzEu5lMW33p_dhWRsgvdP2fZVaLmEkuiftTN6dnX4DZvJmTYyjlCAD9UKYDjGw/exec",
+
+    // Versionsnummer vist lille i toppen af siden. Bump ved hver deploy,
+    // så I kan se om en tester rent faktisk sidder på den nyeste version
+    // (især vigtigt pga. GitHub Pages' ~10 min cache på index.html).
+    APP_VERSION: "1.1",
   };
   // ============================================================
 
@@ -71,6 +76,7 @@
 
   const app = $("app");
   const brandEl = $("brand");
+  const appVersionEl = $("app-version");
   const btnList = $("btn-list");
   const btnRefresh = $("btn-refresh");
   const btnLock = $("btn-lock");
@@ -169,6 +175,13 @@
       span.textContent = text;
       brandEl.appendChild(span);
     });
+
+    if (CONFIG.APP_VERSION) {
+      appVersionEl.textContent = "v" + CONFIG.APP_VERSION;
+      appVersionEl.hidden = false;
+    } else {
+      appVersionEl.hidden = true;
+    }
   }
 
   // ---------- Passcode gate ----------
